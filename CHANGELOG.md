@@ -7,6 +7,16 @@ and versions are tracked in the repo-root `VERSION` file.
 
 ## [Unreleased]
 
+No unreleased changes yet.
+
+## [2.3.0] - 2026-12-25
+
+### Added
+
+- Added the stable `base_git_worktree_path_is_valid <path>` API to identify
+  valid linked worktrees while rejecting ordinary clones and stale metadata.
+  This backward-compatible API addition warrants the minor release.
+
 ### Changed
 
 - Moved hosted macOS validation to the pinned macOS 15 runner while preserving
@@ -14,7 +24,9 @@ and versions are tracked in the repo-root `VERSION` file.
 
 ### Fixed
 
-- Reject Git submodule checkouts when validating linked worktree paths.
+- Tightened the newly introduced linked-worktree helper's validation to reject
+  Git submodule checkouts before its first release.
+- Made the timeout-clock regression test independent of process scheduling.
 
 ## [2.2.2] - 2026-10-08
 
