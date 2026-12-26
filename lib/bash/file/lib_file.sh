@@ -297,7 +297,7 @@ base_file_section_exists() {
 # base_file_section_needs_update - Inspect whether add/update would change a section.
 #
 # Returns:
-#   0 when adding or updating the section would change the target file.
+#   0 when a change is needed, including a missing file the caller must create.
 #   1 when the first existing marker-delimited section already matches.
 #   2 when marker pairs are asymmetric or misordered and need manual repair.
 #
@@ -362,8 +362,9 @@ base_file_section_needs_update() {
 # This function can add, update, or remove a section of text in a file.
 # It is designed to be safe to run multiple times. If the section already
 # exists, the first full-line marker pair will be replaced. If it doesn't
-# exist, it will be appended. If the target file itself does not exist, this
-# returns success without creating the file.
+# exist, it will be appended. A missing add/update target returns 1 without
+# creating it; the caller owns file creation. Removing from a missing target
+# remains a successful no-op.
 #
 # Usage:
 #   base_file_update_file_section [options] <target_file> <start_marker> <end_marker> [content_lines...]
@@ -421,8 +422,13 @@ base_file_update_file_section() {
     __base_bash_libs_file_literal_path__ target_file "$target_file"
     __base_bash_libs_file_validate_markers__ "$beginning_marker" "$end_marker" || return $?
     if [[ ! -f "$target_file" ]]; then
-        base_std_log_debug -l base_bash_libs.file "Target file '$target_file' does not exist."
-        return 0
+        if [[ "$remove_section" == true ]]; then
+            base_std_log_debug -l base_bash_libs.file "Target file '$target_file' does not exist."
+            return 0
+        fi
+        base_std_log_error -l base_bash_libs.file \
+            "Target file '$target_file' is missing or is not a regular file. Create the target file explicitly before adding a section."
+        return 1
     fi
 
     __base_bash_libs_file_resolve_target_path__ target_file "$target_file" || return 1

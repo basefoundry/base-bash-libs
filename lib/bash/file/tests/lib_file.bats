@@ -610,13 +610,40 @@ EOF
     [ "$(cat "$target")" = "$before" ]
 }
 
-@test "base_file_update_file_section is a no-op for a missing target file" {
+@test "base_file_update_file_section fails clearly for a missing add target" {
     local target="$TEST_TMPDIR/missing.txt"
 
     capture_command base_file_update_file_section "$target" "# BEGIN" "# END" "value"
 
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"Create the target file explicitly before adding a section"* ]]
+    [ ! -e "$target" ]
+}
+
+@test "base_file_update_file_section removal stays a no-op for a missing file" {
+    local target="$TEST_TMPDIR/missing.txt"
+
+    capture_command base_file_update_file_section -r "$target" "# BEGIN" "# END"
+
     [ "$status" -eq 0 ]
     [ ! -e "$target" ]
+}
+
+@test "missing-file section inspection requires explicit creation before update" {
+    local target="$TEST_TMPDIR/missing.txt"
+
+    capture_command base_file_section_needs_update "$target" "# BEGIN" "# END" "value"
+    [ "$status" -eq 0 ]
+    capture_command base_file_update_file_section "$target" "# BEGIN" "# END" "value"
+    [ "$status" -eq 1 ]
+    [ ! -e "$target" ]
+
+    touch "$target"
+    capture_command base_file_update_file_section "$target" "# BEGIN" "# END" "value"
+    [ "$status" -eq 0 ]
+    capture_command base_file_section_needs_update "$target" "# BEGIN" "# END" "value"
+    [ "$status" -eq 1 ]
+    [ "$(cat "$target")" = $'# BEGIN\nvalue\n# END' ]
 }
 
 @test "base_file_update_file_section rejects content arguments when removing a section" {

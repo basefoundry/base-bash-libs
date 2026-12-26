@@ -17,6 +17,10 @@ and versions are tracked in the repo-root `VERSION` file.
 - Report an explicit `base_init` requirement when logging is attempted before
   initialization, preserving passive sourcing and explicit runtime ownership.
 
+- Fail clearly when a section add/update target is missing instead of reporting
+  success without writing. Removal from a missing file remains a no-op.
+  Callers must explicitly create an add/update target or handle status 1.
+
 - Generated consumers and the maintained project kit now use supported
   ShellCheck configuration with version 0.12; warning severity stays explicit
   in lint commands, and real lint warnings still fail conformance checks.
