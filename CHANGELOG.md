@@ -14,6 +14,9 @@ and versions are tracked in the repo-root `VERSION` file.
 
 ### Fixed
 
+- Report an explicit `base_init` requirement when logging is attempted before
+  initialization, preserving passive sourcing and explicit runtime ownership.
+
 - Reject Git submodule checkouts when validating linked worktree paths.
 
 ## [2.2.2] - 2026-10-08
