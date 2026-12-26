@@ -90,6 +90,25 @@ basectl doctor base-bash-libs
 basectl test base-bash-libs
 ```
 
+## Validation parallelism and timing
+
+`./tests/validate.sh` reports each stage's elapsed whole seconds and exit status.
+It runs Bats files with eight jobs when compatible Bats and optional
+[GNU parallel](https://www.gnu.org/software/parallel/) are available. Tests
+within a file remain serial. These are development/CI test tools, not runtime
+dependencies; without them the same suites run serially. Hosted validation
+installs GNU parallel explicitly. Set `BASE_BASH_LIBS_TEST_JOBS=1` to reproduce
+a serial run, or another positive integer to choose file-level concurrency.
+For GNU parallel's citation notice, follow its guidance or use
+`PARALLEL=--will-cite` for an ephemeral test invocation.
+
+For comparable measurements, use the same clean commit, tools, runner class,
+job count and cache state, retain the stage timing output, and include all
+validation stages. Do not compare queue wait with test execution time. The
+signal cleanup regressions use a child readiness marker before sending TERM
+or INT; `BASE_BASH_LIBS_TEST_SIGNAL_SETUP_DELAY=0.6` deliberately delays hook
+registration to exercise that handshake under load.
+
 ## Project intake backfill
 
 The `Project Intake` workflow uses the `BASE_PROJECT_TOKEN` repository secret

@@ -115,15 +115,18 @@ cd "$repo_root" || exit 1
 
 run_stage() {
     local label="$1"
-    local status
+    local status started=$SECONDS
     shift
 
     if "$@"; then
-        return 0
+        status=0
     else
         status=$?
     fi
 
+    printf 'Validation stage timing: %s elapsed_seconds=%s exit=%s.\n' \
+        "$label" "$((SECONDS - started))" "$status" >&2
+    ((status == 0)) && return 0
     printf 'Validation stage failed: %s (exit %s).\n' "$label" "$status" >&2
     return "$status"
 }
@@ -491,7 +494,26 @@ while IFS= read -r file; do
 done <<< "$manifest_test_paths"
 
 run_bats_noninteractive() {
-    bats "$@" < /dev/null
+    local jobs="${BASE_BASH_LIBS_TEST_JOBS:-8}" help
+    local options=()
+    if [[ ! "$jobs" =~ ^[1-9][0-9]*$ ]]; then
+        printf 'BASE_BASH_LIBS_TEST_JOBS must be a positive integer.\n' >&2
+        return 2
+    fi
+    if [[ "$jobs" != 1 ]]; then
+        help="$(bats --help)" || return $?
+        if command -v parallel > /dev/null 2>&1 &&
+            parallel --version 2> /dev/null | grep -F 'GNU parallel' > /dev/null &&
+            [[ "$help" == *--no-parallelize-within-files* ]]; then
+            options=(--jobs "$jobs" --no-parallelize-within-files)
+            printf 'BATS file parallelism: jobs=%s (tests within each file remain serial).\n' "$jobs" >&2
+        else
+            printf 'BATS file parallelism unavailable; using serial fallback (optional GNU parallel and compatible Bats required).\n' >&2
+        fi
+    else
+        printf 'BATS file parallelism: serial (jobs=1).\n' >&2
+    fi
+    bats "${options[@]}" "$@" < /dev/null
 }
 
 run_stage "BATS test suites" run_bats_noninteractive \

@@ -24,6 +24,21 @@ launcher_file_mode() {
     fi
 }
 
+launcher_wait_for_signal_ready() {
+    local process_id="$1" ready_file="$2" deadline=$((SECONDS + 10))
+
+    while [[ ! -f "$ready_file" ]] && kill -0 "$process_id" 2>/dev/null && ((SECONDS < deadline)); do
+        sleep 0.02
+    done
+    if [[ -f "$ready_file" ]]; then
+        return 0
+    fi
+    kill -KILL "$process_id" 2>/dev/null || true
+    wait "$process_id" 2>/dev/null || true
+    printf 'Launcher did not register its signal cleanup hook before the readiness deadline.\n' >&2
+    return 1
+}
+
 copy_launcher_package() {
     local package_root="$1"
 
@@ -785,6 +800,7 @@ SCRIPT
 @test "base-bash runs cleanup and returns 143 on TERM" {
     local script="$TEST_TMPDIR/term-script"
     local marker="$TEST_TMPDIR/term.marker"
+    local ready="$TEST_TMPDIR/term.ready"
     local pid rc deadline
 
     create_script "$script" <<'SCRIPT'
@@ -798,16 +814,19 @@ cleanup_hook() {
 
 main() {
     cleanup_marker="$1"
+    local ready_marker="$2"
+    sleep "${BASE_BASH_LIBS_TEST_SIGNAL_SETUP_DELAY:-0}"
     base_std_register_cleanup_hook cleanup_hook
+    printf 'ready\n' >"$ready_marker"
     while :; do
         sleep 0.1
     done
 }
 SCRIPT
 
-    "$BASE_REPO_ROOT/bin/base-bash" "$script" "$marker" >"$TEST_TMPDIR/term.out" 2>&1 &
+    "$BASE_REPO_ROOT/bin/base-bash" "$script" "$marker" "$ready" >"$TEST_TMPDIR/term.out" 2>&1 &
     pid=$!
-    sleep 0.2
+    launcher_wait_for_signal_ready "$pid" "$ready"
     kill -TERM "$pid"
     deadline=$((SECONDS + 5))
     while kill -0 "$pid" 2>/dev/null && ((SECONDS < deadline)); do
@@ -828,6 +847,7 @@ SCRIPT
 @test "base-bash runs cleanup and returns 130 on INT" {
     local script="$TEST_TMPDIR/int-script"
     local marker="$TEST_TMPDIR/int.marker"
+    local ready="$TEST_TMPDIR/int.ready"
     local pid rc deadline
 
     create_script "$script" <<'SCRIPT'
@@ -841,7 +861,10 @@ cleanup_hook() {
 
 main() {
     cleanup_marker="$1"
+    local ready_marker="$2"
+    sleep "${BASE_BASH_LIBS_TEST_SIGNAL_SETUP_DELAY:-0}"
     base_std_register_cleanup_hook cleanup_hook
+    printf 'ready\n' >"$ready_marker"
     while :; do
         sleep 0.1
     done
@@ -849,9 +872,9 @@ main() {
 SCRIPT
 
     perl -e '$SIG{INT} = "DEFAULT"; exec @ARGV' -- \
-        "$BASE_REPO_ROOT/bin/base-bash" "$script" "$marker" >"$TEST_TMPDIR/int.out" 2>&1 &
+        "$BASE_REPO_ROOT/bin/base-bash" "$script" "$marker" "$ready" >"$TEST_TMPDIR/int.out" 2>&1 &
     pid=$!
-    sleep 0.2
+    launcher_wait_for_signal_ready "$pid" "$ready"
     kill -INT "$pid"
     deadline=$((SECONDS + 5))
     while kill -0 "$pid" 2>/dev/null && ((SECONDS < deadline)); do

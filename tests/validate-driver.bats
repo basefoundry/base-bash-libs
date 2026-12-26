@@ -27,6 +27,8 @@ SCRIPT
 
     [ "$status" -eq 42 ]
     [[ "$output" == *"Validation stage failed: ShellCheck error profile (exit 42)."* ]]
+    [[ "$output" == *"Validation stage timing: ShellCheck error profile elapsed_seconds="* ]]
+    [[ "$output" == *"exit=42."* ]]
     [ ! -e "$sentinel" ]
 }
 
@@ -60,7 +62,7 @@ sys.exit(os.waitstatus_to_exitcode(wait_status))
 PYTHON
     chmod +x "$shim_dir/shellcheck" "$shim_dir/bats" "$pty_runner"
 
-    run env PATH="$shim_dir:$PATH" VALIDATE_BATS_STDIN="$sentinel" \
+    run env PATH="$shim_dir:$PATH" VALIDATE_BATS_STDIN="$sentinel" BASE_BASH_LIBS_TEST_JOBS=1 \
         "$pty_runner" "$BASE_REPO_ROOT/tests/validate.sh"
 
     [ "$status" -eq 42 ]
@@ -109,4 +111,68 @@ PYTHON
 
     [ "$status" -eq 1 ]
     [[ "$output" == *"cannot retain the empty Unreleased placeholder"* ]]
+}
+
+@test "validate forwards native file jobs and preserves a failing Bats exit" {
+    local shim_dir="$TEST_TMPDIR/shim" args="$TEST_TMPDIR/bats-args"
+    mkdir -p "$shim_dir"
+    printf '#!/usr/bin/env bash\nexit 0\n' > "$shim_dir/shellcheck"
+    cat > "$shim_dir/parallel" <<'SCRIPT'
+#!/usr/bin/env bash
+printf 'GNU parallel test fixture\n'
+SCRIPT
+    cat > "$shim_dir/bats" <<'SCRIPT'
+#!/usr/bin/env bash
+if [[ "${1-}" == --help ]]; then
+    printf '%s\n' --no-parallelize-within-files
+    exit 0
+fi
+printf '%s\n' "$@" > "$VALIDATE_BATS_ARGS"
+exit 43
+SCRIPT
+    chmod +x "$shim_dir/"*
+    run env PATH="$shim_dir:$PATH" BASE_BASH_LIBS_TEST_JOBS=3 \
+        VALIDATE_BATS_ARGS="$args" "$BASE_REPO_ROOT/tests/validate.sh"
+    [ "$status" -eq 43 ]
+    [ "$(head -n 3 "$args")" = $'--jobs\n3\n--no-parallelize-within-files' ]
+    [[ "$output" == *"Validation stage failed: BATS test suites (exit 43)."* ]]
+}
+
+@test "validate uses serial fallback for unsupported optional parallel tooling" {
+    local shim_dir="$TEST_TMPDIR/shim" args="$TEST_TMPDIR/bats-args"
+    mkdir -p "$shim_dir"
+    printf '#!/usr/bin/env bash\nexit 0\n' > "$shim_dir/shellcheck"
+    printf '#!/usr/bin/env bash\nexit 1\n' > "$shim_dir/parallel"
+    cat > "$shim_dir/bats" <<'SCRIPT'
+#!/usr/bin/env bash
+if [[ "${1-}" == --help ]]; then
+    printf '%s\n' --no-parallelize-within-files
+    exit 0
+fi
+printf '%s\n' "$@" > "$VALIDATE_BATS_ARGS"
+exit 44
+SCRIPT
+    chmod +x "$shim_dir/"*
+    run env PATH="$shim_dir:$PATH" BASE_BASH_LIBS_TEST_JOBS=8 \
+        VALIDATE_BATS_ARGS="$args" "$BASE_REPO_ROOT/tests/validate.sh"
+    [ "$status" -eq 44 ]
+    [ "$(head -n 1 "$args")" = tests/release.bats ]
+    [[ "$output" == *"using serial fallback"* ]]
+}
+
+@test "validate rejects invalid job counts without launching Bats" {
+    local shim_dir="$TEST_TMPDIR/shim" sentinel="$TEST_TMPDIR/reached-bats"
+    mkdir -p "$shim_dir"
+    printf '#!/usr/bin/env bash\nexit 0\n' > "$shim_dir/shellcheck"
+    cat > "$shim_dir/bats" <<'SCRIPT'
+#!/usr/bin/env bash
+: > "$VALIDATE_BATS_SENTINEL"
+exit 99
+SCRIPT
+    chmod +x "$shim_dir/"*
+    run env PATH="$shim_dir:$PATH" BASE_BASH_LIBS_TEST_JOBS=0 \
+        VALIDATE_BATS_SENTINEL="$sentinel" "$BASE_REPO_ROOT/tests/validate.sh"
+    [ "$status" -eq 2 ]
+    [ ! -e "$sentinel" ]
+    [[ "$output" == *"must be a positive integer"* ]]
 }
