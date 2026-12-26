@@ -24,8 +24,10 @@ publication use the same verified-artifact and immutable-tag gates.
 The refs command is a read-only preflight that fails closed when the candidate
 tag already exists locally or on origin. Published tags are immutable.
 
-For governed releases, pass --bom <path> to check or publish so Base validates
-the cross-repository compatibility BOM before any tag or release is created.
+Pass repeatable --asset <path> inputs to check, plan and publish for the four
+canonical release files. Base validates and byte-verifies the files before
+immutable publication. This component release does not require an ecosystem
+BOM; --bom remains available to check or publish when separately governed.
 EOF
 }
 
@@ -141,6 +143,17 @@ main() {
                 "$manifest_value" != "$canonical_manifest" ]]; then
                 release_error "Release operations must use the canonical manifest at '$canonical_manifest'."
                 return 1
+            fi
+            ;;
+        --asset)
+            if [[ "$command" != "check" && "$command" != "plan" && "$command" != "publish" ]]; then
+                release_error "Option '--asset' is only supported by release check, release plan and release publish."
+                return 2
+            fi
+            index=$((index + 1))
+            if ((index >= ${#arguments[@]})) || [[ -z "${arguments[$index]}" || "${arguments[$index]}" == --* ]]; then
+                release_error "Option '--asset' requires an argument."
+                return 2
             fi
             ;;
         --bom)

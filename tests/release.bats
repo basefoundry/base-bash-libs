@@ -294,3 +294,60 @@ assert_driver_not_called() {
     [[ "$output" == *"Option '--dry-run' is only supported by release publish."* ]]
     assert_driver_not_called
 }
+
+@test "release guard forwards repeated asset paths without splitting or reordering" {
+    local command
+    local expected="$TEST_TMPDIR/expected.out"
+
+    for command in check plan publish; do
+        rm -f "$RELEASE_CAPTURE"
+        if [[ "$command" == publish ]]; then
+            bats_run "$RELEASE_SCRIPT" "$command" --version 2.1.0 \
+                --asset "$TEST_TMPDIR/source archive.tar.gz" \
+                --asset "$TEST_TMPDIR/source.spdx.json" --dry-run
+        else
+            bats_run "$RELEASE_SCRIPT" "$command" --version 2.1.0 \
+                --asset "$TEST_TMPDIR/source archive.tar.gz" \
+                --asset "$TEST_TMPDIR/source.spdx.json"
+        fi
+        [ "$status" -eq 0 ]
+        {
+            printf 'cwd=<%s>\n' "$BASE_REPO_ROOT"
+            printf 'arg=<%s>\n' release "$command" --version 2.1.0 \
+                --asset "$TEST_TMPDIR/source archive.tar.gz" \
+                --asset "$TEST_TMPDIR/source.spdx.json"
+            if [[ "$command" == publish ]]; then
+                printf 'arg=<--dry-run>\n'
+            fi
+            printf 'arg=<%s>\n' --manifest "$BASE_REPO_ROOT/base_manifest.yaml"
+        } > "$expected"
+        cmp "$expected" "$RELEASE_CAPTURE"
+        [ ! -e "$RELEASE_PUBLISH_MARKER" ]
+    done
+}
+
+@test "release guard rejects missing asset values before calling the driver" {
+    bats_run "$RELEASE_SCRIPT" check --version 2.1.0 --asset
+    [ "$status" -eq 2 ]
+    [[ "$output" == *"Option '--asset' requires an argument."* ]]
+    assert_driver_not_called
+
+    bats_run "$RELEASE_SCRIPT" check --version 2.1.0 --asset ""
+    [ "$status" -eq 2 ]
+    assert_driver_not_called
+
+    bats_run "$RELEASE_SCRIPT" publish --version 2.1.0 --asset --dry-run --yes
+    [ "$status" -eq 2 ]
+    assert_driver_not_called
+    [ ! -e "$RELEASE_PUBLISH_MARKER" ]
+}
+
+@test "release guard rejects asset options for notes and refs" {
+    local command
+    for command in notes refs; do
+        bats_run "$RELEASE_SCRIPT" "$command" --version 2.1.0 --asset "$TEST_TMPDIR/source.tar.gz"
+        [ "$status" -eq 2 ]
+        [[ "$output" == *"only supported by release check, release plan and release publish"* ]]
+        assert_driver_not_called
+    done
+}

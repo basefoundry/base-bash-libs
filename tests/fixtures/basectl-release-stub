@@ -18,7 +18,7 @@ if [[ "${1-}" == "release" && "${2-}" == "publish" ]]; then
     dry_run=0
     while (($#)); do
         case "$1" in
-            --version|--manifest)
+            --version|--manifest|--asset|--bom)
                 shift 2
                 ;;
             --dry-run)
