@@ -17,6 +17,11 @@ and versions are tracked in the repo-root `VERSION` file.
 - Report an explicit `base_init` requirement when logging is attempted before
   initialization, preserving passive sourcing and explicit runtime ownership.
 
+- Generated consumers and the maintained project kit now use supported
+  ShellCheck configuration with version 0.12; warning severity stays explicit
+  in lint commands, and real lint warnings still fail conformance checks.
+  Existing timeout state literals are quoted for warning-clean analysis without
+  changing their values.
 - Reject Git submodule checkouts when validating linked worktree paths.
 
 ## [2.2.2] - 2026-10-08

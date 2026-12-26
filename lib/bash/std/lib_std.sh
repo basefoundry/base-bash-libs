@@ -2629,7 +2629,7 @@ __base_bash_libs_std_run_with_timeout_supervisor__() {
                     ;;
                 124)
                     __base_bash_libs_std_timeout_final_status=124
-                    __base_bash_libs_std_timeout_outcome=timeout
+                    __base_bash_libs_std_timeout_outcome="timeout"
                     ;;
                 125)
                     # A command that has already published a terminal
@@ -2659,7 +2659,7 @@ __base_bash_libs_std_run_with_timeout_supervisor__() {
                 case "$__base_bash_libs_std_timeout_timer_status" in
                 124)
                     __base_bash_libs_std_timeout_final_status=124
-                    __base_bash_libs_std_timeout_outcome=timeout
+                    __base_bash_libs_std_timeout_outcome="timeout"
                     ;;
                 *)
                     __base_bash_libs_std_timeout_final_status=125
