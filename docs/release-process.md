@@ -51,13 +51,16 @@ policy](https://github.com/basefoundry/base/blob/main/docs/ecosystem-policy.md).
    git diff --check
    ```
 
-5. Open and merge the reviewed release-preparation pull request. Then sync a
-   clean local `main` checkout and capture the merge commit that will be the
-   immutable source for the release:
+5. Open and merge the release-preparation pull request. Return to the
+   existing clean local `main` checkout, fast-forward it to the current remote
+   default branch, and capture the merge commit that will be the immutable
+   source for the release. Keep `main` checked out: the shared publisher rejects
+   detached HEADs and any local HEAD that differs from live origin/main.
 
    ```bash
    git fetch origin main
-   git checkout --detach origin/main
+   git switch main
+   git merge --ff-only origin/main
    release_commit="$(git rev-parse HEAD)"
    scripts/release refs --version X.Y.Z
    scripts/release-artifact build --version X.Y.Z --commit "$release_commit" \
