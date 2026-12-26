@@ -309,6 +309,23 @@ EOF
     [ "$before" = "$after" ]
 }
 
+@test "generated consumer accepts valid lint configuration and still rejects warnings" {
+    local project_dir="$TEST_TMPDIR/lint-policy"
+
+    mkdir -p "$project_dir"
+    bats_run env BASE_BASH_LIBS_DIR="$BASE_BASH_DIR" "$BASE_REPO_ROOT/bin/base-bash" init --profile minimal --dir "$project_dir"
+    [ "$status" -eq 0 ]
+
+    bats_run env BASE_BASH_LIBS_DIR="$BASE_BASH_DIR" "$BASE_REPO_ROOT/bin/base-bash" check --project "$project_dir"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"OK project/shellcheck: warnings clean"* ]]
+
+    printf '%s\n' '#!/usr/bin/env bash' 'unused_warning_sentinel=value' > "$project_dir/lib/warning.sh"
+    bats_run env BASE_BASH_LIBS_DIR="$BASE_BASH_DIR" "$BASE_REPO_ROOT/bin/base-bash" check --project "$project_dir"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"ERROR project/shellcheck: warnings or errors found"* ]]
+}
+
 @test "base-bash check emits parseable JSON for control characters in paths" {
     local project_dir="$TEST_TMPDIR/generated"
     local control_file="$project_dir/lib/line"$'\n'"break.sh"
