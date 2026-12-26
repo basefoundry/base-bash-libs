@@ -285,7 +285,6 @@ EOF
 __base_bash_libs_launcher_init_write_shellcheckrc__() {
     cat << 'EOF'
 shell=bash
-severity=warning
 external-sources=true
 EOF
 }
