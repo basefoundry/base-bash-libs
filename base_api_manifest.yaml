@@ -95,7 +95,7 @@ modules:
     signature_source: lib/bash/file/README.md
     inputs: documented per symbol in the module README and API charter
     outputs: documented per symbol; named outputs are caller-owned
-    statuses: documented per symbol; recoverable failures return status
+    statuses: inspections return 0/1/2; missing add/update target returns 1 without creation; removal absent returns 0; conflict returns 6
     side_effects: documented per symbol; sourcing is passive
     stability: stable
     since: 2.0.0
