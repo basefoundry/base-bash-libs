@@ -190,6 +190,13 @@ option beginning with `--` should place it after the first application `--`.
 
 ## 7. File mutation guarantees
 
+An add/update requires an existing regular target file. A missing target returns
+`1` with an error diagnostic and is not created; callers must explicitly create
+it or handle the failure. `base_file_section_needs_update` still returns `0`
+when a missing file needs content, without promising implicit creation.
+Removal with `-r` on a missing target remains a successful no-op.
+
+
 `base_file_update_file_section` is idempotent and uses a temporary file followed
 by an atomic replacement. It resolves symlinks to edit the referent while
 leaving the symlink in place, preserves the target mode, and cleans temporary

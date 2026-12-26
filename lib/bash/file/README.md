@@ -20,12 +20,15 @@ settings; they do not impose a strict-mode policy on the calling script.
 - `base_file_section_needs_update <target> <start_marker> <end_marker> [content...]`
   Inspect whether adding or replacing a marker-delimited block would change the
   file; returns `0` when an update is needed, `1` when unchanged, and `2` for
-  invalid marker order or counts.
+  invalid marker order or counts. A missing file returns `0` because creation is
+  needed; the caller must create it explicitly before an update can succeed.
 - `base_file_update_file_section [-r] <target> <start_marker> <end_marker> [content...]`
   Idempotently add, replace, or remove a marker-delimited block inside a file.
   It mutates the target or symlink referent and returns nonzero on validation or
   filesystem failure. A concurrent writer detected after the read returns
-  status `6`; the newer target is never overwritten.
+  status `6`; the newer target is never overwritten. A missing add/update
+  target returns `1` with a diagnostic and is never created implicitly; `-r`
+  on a missing target remains a successful no-op.
 
 ## Usage
 
@@ -35,6 +38,8 @@ declare -a app_args=()
 base_init app_args --source "${BASH_SOURCE[0]}" --
 base_std_import file/lib_file.sh
 
+# File creation is an explicit caller decision, not an effect of section updates.
+touch ~/.bash_profile
 base_file_update_file_section ~/.bash_profile "# BEGIN APP" "# END APP" \
     "export APP_HOME=/opt/app" \
     "alias appctl='app status'"
@@ -46,7 +51,11 @@ caller-owned side effects:
 ```bash
 if base_file_section_needs_update ~/.bash_profile "# BEGIN APP" "# END APP" \
     "export APP_HOME=/opt/app"; then
-    cp -p ~/.bash_profile ~/.bash_profile.backup
+    if [[ -f ~/.bash_profile ]]; then
+        cp -p ~/.bash_profile ~/.bash_profile.backup
+    else
+        touch ~/.bash_profile
+    fi
     base_file_update_file_section ~/.bash_profile "# BEGIN APP" "# END APP" \
         "export APP_HOME=/opt/app"
 fi
@@ -54,7 +63,9 @@ fi
 
 ## Behavior Notes
 
-- Returns success when the target file does not exist and there is nothing to remove.
+- A missing add/update target returns `1` with a diagnostic; no file is created.
+  Create the file explicitly first, or handle the failure. Removal with `-r`
+  on a missing file returns success because there is nothing to remove.
 - Replaces or removes only the first matching marked section when markers already exist.
 - Treats markers as exact full lines; marker text embedded in longer lines is ignored.
 - Requires non-empty, distinct, single-line marker values.
@@ -68,7 +79,8 @@ fi
   pairs are asymmetric or misordered.
 - `base_file_section_needs_update` returns `0` when an add/update would change the
   target file, `1` when the first existing marked section already matches, and
-  `2` when marker pairs are asymmetric or misordered.
+  `2` when marker pairs are asymmetric or misordered. Its missing-file `0`
+  means creation is needed, not that the updater will create the file.
 - Invalid or incomplete arguments produce a usage diagnostic and return `2`
   without relying on unset positional parameters. Under `errexit`, use
   a conditional context when a nonzero inspection result is expected.

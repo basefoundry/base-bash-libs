@@ -14,6 +14,10 @@ and versions are tracked in the repo-root `VERSION` file.
 
 ### Fixed
 
+- Fail clearly when a section add/update target is missing instead of reporting
+  success without writing. Removal from a missing file remains a no-op.
+  Callers must explicitly create an add/update target or handle status 1.
+
 - Reject Git submodule checkouts when validating linked worktree paths.
 
 ## [2.2.2] - 2026-10-08

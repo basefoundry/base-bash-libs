@@ -131,7 +131,7 @@ statuses, and side effects are normative in the linked module README and
 - Stability: `stable`; since `2.0.0`; deprecated: `false`
 - Inputs: documented per symbol in the module README and API charter
 - Outputs: documented per symbol; named outputs are caller-owned
-- Statuses: documented per symbol; recoverable failures return status
+- Statuses: inspections return 0/1/2; missing add/update target returns 1 without creation; removal absent returns 0; conflict returns 6
 - Side effects: documented per symbol; sourcing is passive
 
 #### Public symbols
