@@ -33,14 +33,17 @@ jobs:
       - name: Install validation tools (macOS)
         if: runner.os == 'macOS'
         run: |
-          brew install bash bats-core shellcheck
+          brew install bash bats-core shellcheck parallel
           echo "$(brew --prefix bash)/bin" >> "$GITHUB_PATH"
 
       - name: Install validation tools (Linux)
         if: runner.os == 'Linux'
-        run: sudo apt-get install -y bats shellcheck
+        run: sudo apt-get install -y bats shellcheck parallel
 
       - name: Validate repository
+        env:
+          BASE_BASH_LIBS_TEST_JOBS: 8
+          PARALLEL: --will-cite
         run: ./tests/validate.sh
 
       - name: Install pinned SPDX validator

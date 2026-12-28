@@ -2,15 +2,23 @@
 
 load ../lib/bash/tests/test_helper.sh
 
+setup_file() {
+    "$BASE_REPO_ROOT/scripts/library-bundle" bundle "$BATS_FILE_TMPDIR/framework-bundle" >/dev/null
+    mkdir -p "$BATS_FILE_TMPDIR/application"
+    BASE_BASH_LIBS_DIR="$BASE_BASH_DIR" "$BASE_REPO_ROOT/bin/base-bash" init \
+        --profile standard --dir "$BATS_FILE_TMPDIR/application" >/dev/null
+}
+
 setup() {
     setup_test_tmpdir
     framework_bundle="$TEST_TMPDIR/framework-bundle"
     application="$TEST_TMPDIR/application"
     vendor_tree="$TEST_TMPDIR/vendor/base-bash-libs"
     standalone="$TEST_TMPDIR/standalone"
-    mkdir -p "$TEST_TMPDIR/vendor" "$application"
-    "$BASE_REPO_ROOT/scripts/library-bundle" bundle "$framework_bundle" >/dev/null
-    BASE_BASH_LIBS_DIR="$BASE_BASH_DIR" "$BASE_REPO_ROOT/bin/base-bash" init --profile standard --dir "$application" >/dev/null
+    mkdir -p "$TEST_TMPDIR/vendor"
+    # Copy immutable file fixtures before each destructive/racing consumer case.
+    cp -R "$BATS_FILE_TMPDIR/framework-bundle" "$framework_bundle"
+    cp -R "$BATS_FILE_TMPDIR/application" "$application"
 }
 
 vendor_test_hash_file() {

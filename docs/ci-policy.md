@@ -35,6 +35,18 @@ latest commit on `main`). This prevents new formatting debt while allowing the
 existing v1-to-v2 codebase to be cleaned incrementally; touching a legacy file
 puts its complete contents under the formatter gate.
 
+## Repository validation execution
+
+The Linux and macOS `Validate` lanes install optional GNU parallel alongside
+Bats and select eight file-level jobs with `BASE_BASH_LIBS_TEST_JOBS=8`.
+Bats preserves test order within each file. The local validator uses the same
+mode when the tools support it, and falls back to serial execution otherwise;
+`BASE_BASH_LIBS_TEST_JOBS=1` explicitly selects serial execution. Invalid job
+counts fail validation. All stages and their exit statuses remain required,
+and stage timing lines report execution seconds independently of runner queue
+wait. See [CONTRIBUTING.md](../CONTRIBUTING.md#validation-parallelism-and-timing)
+for reproducible local measurements and the signal-readiness stress probe.
+
 ## Default-branch baseline (current)
 
 `base-bash-libs` follows the same modest default-branch baseline as Base:

@@ -2,6 +2,14 @@
 
 load ../lib/bash/tests/test_helper.sh
 
+setup_file() {
+    local source_root="$BATS_FILE_TMPDIR/source-repo"
+    git clone --local "$BASE_REPO_ROOT" "$source_root" >/dev/null
+    BASE_BASH_RELEASE_SOURCE_ROOT="$source_root" "$BASE_REPO_ROOT/scripts/release-artifact" build \
+        --version 2.0.0-rc.1 --commit "$(git -C "$source_root" rev-parse HEAD)" \
+        --output "$BATS_FILE_TMPDIR/canonical-artifact" >/dev/null
+}
+
 setup() {
     setup_test_tmpdir
     RELEASE_ARTIFACT="$BASE_REPO_ROOT/scripts/release-artifact"
@@ -33,7 +41,12 @@ release_test_refresh_checksum() {
 
 release_test_build() {
     local destination="$1" version="${2:-2.0.0-rc.1}"
-    "$RELEASE_ARTIFACT" build --version "$version" --commit "$RELEASE_COMMIT" --output "$destination" > /dev/null
+    if [[ "$version" == 2.0.0-rc.1 ]]; then
+        # Verification/tamper cases own copies; no case can mutate the shared fixture.
+        cp -R "$BATS_FILE_TMPDIR/canonical-artifact" "$destination"
+    else
+        "$RELEASE_ARTIFACT" build --version "$version" --commit "$RELEASE_COMMIT" --output "$destination" > /dev/null
+    fi
 }
 
 release_test_make_remote_gh_stub() {
@@ -216,7 +229,7 @@ EOF
 @test "release artifact verification rejects a tampered asset" {
     local output="$TEST_TMPDIR/artifact"
 
-    "$RELEASE_ARTIFACT" build --version 2.0.0-rc.1 --commit "$RELEASE_COMMIT" --output "$output"
+    release_test_build "$output"
     printf 'tampered\n' >> "$output"/*.tar.gz
     bats_run "$RELEASE_ARTIFACT" verify "$output"
     [ "$status" -eq 1 ]
