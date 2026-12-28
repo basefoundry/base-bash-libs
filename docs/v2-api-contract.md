@@ -41,6 +41,12 @@ platform-specific utility's exact status.
 
 ## 2. Output, diagnostics, and named outputs
 
+Logging requires explicit `base_init`. A log attempt or
+`base_std_log_is_enabled` before initialization reports that requirement on
+stderr and returns `1`, without initializing logging, traps or runtime state.
+A later explicit initialization retains its normal ownership/idempotency rules.
+
+
 - Standard output is data: paths, predicates represented as values, Git
   listings, and explicit `print_*` output. A successful mutator is silent
   unless its module documentation says it reports progress.

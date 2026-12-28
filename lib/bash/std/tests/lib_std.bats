@@ -1370,6 +1370,41 @@ EOF
     [[ "$(cat "$stderr_file")" != *"explicit terminal override"* ]]
 }
 
+@test "logging before base_init reports a clear initialization error" {
+    for operation in error import run enabled file; do
+        bats_run env -i PATH="$PATH" bash --noprofile --norc -c '
+            source "$1"
+            case "$2" in
+                error) base_std_log_error "uninitialized error" ;;
+                import) base_std_import no/such_module.sh ;;
+                run) base_std_run false ;;
+                enabled) base_std_log_is_enabled ERROR ;;
+                file) base_std_log_info_file "$1" ;;
+            esac
+        ' bash "$STDLIB_PATH" "$operation"
+        [ "$status" -eq 1 ]
+        [[ "$output" == *"call base_init before using logging"* ]]
+    done
+}
+
+@test "pre-init logging failure leaves explicit and repeated base_init usable" {
+    bats_run env -i PATH="$PATH" bash --noprofile --norc -c '
+        source "$1"
+        base_std_log_error "before" 2>"$2"
+        [[ "$?" == 1 ]] || exit 1
+        [[ -z "${BASE_BASH_LIBS_STD_INITIALIZED+x}" ]] || exit 1
+        declare -p BASE_BASH_LIBS_STD_LOG_LEVELS >/dev/null 2>&1 && exit 1
+        declare -a args=()
+        base_init args --source "$3" -- || exit 1
+        base_init args --source "$3" -- || exit 1
+        base_std_log_error "after initialization"
+    ' bash "$STDLIB_PATH" "$TEST_TMPDIR/before.log" "$TEST_TMPDIR/caller.sh"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"after initialization"* ]]
+    [[ "$output" != *"call base_init"* ]]
+    grep -Fq 'call base_init before using logging' "$TEST_TMPDIR/before.log"
+}
+
 @test "base_std_log_is_enabled requires both category acceptance and an accepting sink" {
     local primary_log="$TEST_TMPDIR/log-is-enabled-primary.log"
 
