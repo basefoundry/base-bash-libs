@@ -51,13 +51,16 @@ policy](https://github.com/basefoundry/base/blob/main/docs/ecosystem-policy.md).
    git diff --check
    ```
 
-5. Open and merge the reviewed release-preparation pull request. Then sync a
-   clean local `main` checkout and capture the merge commit that will be the
-   immutable source for the release:
+5. Open and merge the release-preparation pull request. Return to the
+   existing clean local `main` checkout, fast-forward it to the current remote
+   default branch, and capture the merge commit that will be the immutable
+   source for the release. Keep `main` checked out: the shared publisher rejects
+   detached HEADs and any local HEAD that differs from live origin/main.
 
    ```bash
    git fetch origin main
-   git checkout --detach origin/main
+   git switch main
+   git merge --ff-only origin/main
    release_commit="$(git rev-parse HEAD)"
    scripts/release refs --version X.Y.Z
    scripts/release-artifact build --version X.Y.Z --commit "$release_commit" \
@@ -93,9 +96,14 @@ policy](https://github.com/basefoundry/base/blob/main/docs/ecosystem-policy.md).
    ```bash
    scripts/release-bom-row --version X.Y.Z --commit "$release_commit" \
      --platform macos-14 --platform ubuntu-24.04 \
-     --evidence run://base-bash-libs/validation \
+     --evidence https://github.com/basefoundry/base-bash-libs/actions/runs/<passed-run-id> \
      --output /private/tmp/base-bash-libs-X.Y.Z-row.json
    ```
+
+   Replace `<passed-run-id>` with the real hosted validation run for the exact
+   release commit; a placeholder or `run://` URI is not platform evidence.
+   Record both Ubuntu and the macOS support-platform results before claiming
+   the component row passed.
 
    The release-invariant stage derives two API references from the checked-out
    release contract. It validates the candidate tree at `HEAD` against the
@@ -105,32 +113,62 @@ policy](https://github.com/basefoundry/base/blob/main/docs/ecosystem-policy.md).
    remains available for explicit audited fixture overrides, but is not needed
    for the documented local or CI command.
 
-6. Inspect the release from the merged repository root:
+6. Inspect the release from the merged repository root. Pin the accepted,
+   clean merged Base publisher through `BASE_BASH_RELEASE_BASECTL`; record its
+   full commit and version, resolved `base_cli` provider path/commit or
+   installed distribution version, and Python environment. Keep that exact
+   tooling environment for every command below. Supply the four verified
+   final files explicitly, without a separate ecosystem BOM:
 
    ```bash
-   scripts/release check --version X.Y.Z --manifest base_manifest.yaml \
-     --bom /private/tmp/base-ecosystem-X.Y.Z.json
-   scripts/release plan --version X.Y.Z --manifest base_manifest.yaml
+   final_assets=/private/tmp/base-bash-libs-X.Y.Z-final
+   release_assets=(
+     --asset "$final_assets/base-bash-libs-vX.Y.Z.tar.gz"
+     --asset "$final_assets/base-bash-libs-vX.Y.Z.spdx.json"
+     --asset "$final_assets/base-bash-libs-vX.Y.Z.provenance.json"
+     --asset "$final_assets/base-bash-libs-vX.Y.Z.SHA256SUMS"
+   )
+   scripts/release check --version X.Y.Z --manifest base_manifest.yaml "${release_assets[@]}"
+   scripts/release plan --version X.Y.Z --manifest base_manifest.yaml "${release_assets[@]}"
    scripts/release notes --version X.Y.Z --manifest base_manifest.yaml
    scripts/release publish --version X.Y.Z --manifest base_manifest.yaml \
-     --bom /private/tmp/base-ecosystem-X.Y.Z.json --dry-run
+     "${release_assets[@]}" --dry-run
    ```
 
    The `refs` preflight is mandatory before any real publication attempt. It
    fails closed if the candidate tag exists locally or on `origin`, or if
-   either side cannot be inspected.
+   either side cannot be inspected. A component release is not gated by a
+   future Base ecosystem BOM. An explicitly governed BOM can still be passed
+   to check or publish when a separate owning contract requires it.
 
-7. Publish only after the readiness checks pass. Use `--yes` only from a
-   trusted non-interactive release shell:
+   A release issue may additionally require a networkless pre-merge candidate
+   rehearsal with the real pinned publisher. Clearly label fixture-controlled
+   Git/GitHub responses and candidate assets in that evidence; they are not a
+   live readiness pass. Production checks must continue to reject an unmerged
+   preparation branch. Rebuild final assets from the actual merged commit
+   and repeat the live, read-only checks without fixture controls.
+
+7. Publish only after the readiness checks, release-class/bake requirements,
+   and explicit downstream-handoff disposition pass. Use `--yes` only from a
+   trusted non-interactive release shell, with the same accepted tooling and
+   exact verified files:
 
    ```bash
    scripts/release publish --version X.Y.Z --manifest base_manifest.yaml \
-     --bom /private/tmp/base-ecosystem-X.Y.Z.json --yes
+     "${release_assets[@]}" --yes
    ```
 
-8. Verify the annotated `vX.Y.Z` tag and the GitHub Release for
-   `basefoundry/base-bash-libs`. Then perform the remote completion check from
-   a clean checkout:
+   The shared publisher creates the annotated tag and mutable release draft,
+   stages the notes and all four canonical assets, and downloads/byte-verifies
+   them before changing the draft into an immutable published release. Stop
+   on missing or mismatched notes, names, sizes or SHA256 values. Never upload
+   mandatory assets after publication or replace a published version. Record
+   the draft asset evidence and publication order on the release issue.
+
+8. Read back the annotated `vX.Y.Z` tag, its peeled full commit and the
+   non-draft GitHub Release for `basefoundry/base-bash-libs`. Require
+   `immutable: true` and exactly the expected canonical assets. Then perform
+   the remote completion check from a clean checkout:
 
    ```bash
    scripts/release-artifact verify-remote --version X.Y.Z --commit "$release_commit" \
@@ -141,7 +179,8 @@ policy](https://github.com/basefoundry/base/blob/main/docs/ecosystem-policy.md).
    requires all four canonical assets, downloads them into private staging,
    and runs the same offline verifier against the expected commit. A missing
    or partial upload fails closed and leaves no verification directory, so a
-   retry cannot accidentally consume a partial asset set.
+   retry cannot accidentally consume a partial asset set. Record the public
+   URLs, sizes and digests together with the immutable/tag readback.
 
 ## SBOM Interoperability
 
@@ -194,4 +233,9 @@ pull request, and Base dependency pull request on the release issue. Remove the
 release worktree and merged branches when safe. Do not publish a release while
 the worktree is dirty, the version metadata disagrees, the changelog section is
 missing, the repository release guard blocks the candidate, or a declared
-downstream handoff has not been completed or explicitly deferred.
+downstream handoff has not been completed or explicitly deferred. When the
+maintainer authorizes a post-publication handoff, record its separate owner,
+issue or filing trigger, evidence deliverable and deadline before publication;
+that recorded disposition satisfies the pre-publication routing gate, while
+the actual handoff remains open until verified. Do not imply that routing is
+completion or silently change an already published Base BOM.
