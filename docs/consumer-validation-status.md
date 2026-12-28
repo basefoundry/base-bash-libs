@@ -25,7 +25,10 @@ verified. The canonical archive SHA256 is
 
 The release being prepared is `base-bash-libs` v2.3.0, which adds the stable
 `base_git_worktree_path_is_valid` API, retains the macOS 14 support contract on
-the macOS 15 runner, and stabilizes timeout-clock regression coverage.
+the macOS 15 runner, and stabilizes timeout-clock regression coverage. It also
+reports the explicit `base_init` requirement before logging, fails missing
+section add/update targets without creating them, and keeps generated-consumer
+and warning-profile lint compatible with ShellCheck 0.12.
 Exact-candidate validation and publication evidence belong to release issue
 [#590](https://github.com/basefoundry/base-bash-libs/issues/590); no v2.3.0
 validation or publication result is claimed by this historical ledger.

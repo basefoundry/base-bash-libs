@@ -90,6 +90,12 @@ versions that support namerefs.
 
 ### Logging and Messages
 
+Call `base_init` before using logging. Before initialization, log attempts and
+`base_std_log_is_enabled` return `1` with a clear initialization diagnostic on
+stderr; they do not initialize runtime state or silently discard the request.
+Sourcing remains passive, and a later explicit `base_init` works normally.
+
+
 - `base_std_set_log_level [-l <logger>] <level>`: changes terminal verbosity and returns
   nonzero for an unknown level or logger option error.
 - `base_std_set_log_category_level -l <category> <level>`: changes the independent gate

@@ -1307,9 +1307,20 @@ __base_bash_libs_std_resolve_log_category_level__() {
 }
 
 #
+# __base_bash_libs_std_require_logging_init__ - Diagnose logging before explicit initialization.
+#
+__base_bash_libs_std_require_logging_init__() {
+    [[ "${BASE_BASH_LIBS_STD_INITIALIZED:-}" == 1 ]] || {
+        printf '%s\n' 'base-bash-libs: call base_init before using logging.' >&2
+        return 1
+    }
+}
+
+#
 # __base_bash_libs_std_log_sink_state__ - Store terminal and persistent-sink decisions.
 #
 __base_bash_libs_std_log_sink_state__() {
+    __base_bash_libs_std_require_logging_init__ || return 1
     local __base_bash_libs_std_log_sink_category="$1" __base_bash_libs_std_log_sink_level="$2"
     local __base_bash_libs_std_log_sink_terminal_result="$3" __base_bash_libs_std_log_sink_persist_result="$4"
     local __base_bash_libs_std_log_sink_event_level __base_bash_libs_std_log_sink_category_level __base_bash_libs_std_log_sink_terminal_level
@@ -1339,6 +1350,7 @@ __base_bash_libs_std_log_sink_state__() {
 #   base_std_log_is_enabled [-l category] level
 #
 base_std_log_is_enabled() {
+    __base_bash_libs_std_require_logging_init__ || return 1
     local __base_bash_libs_std_log_enabled_category=default __base_bash_libs_std_log_enabled_level
     local __base_bash_libs_std_log_enabled_terminal __base_bash_libs_std_log_enabled_persist __base_bash_libs_std_log_enabled_source_location
 
@@ -2617,7 +2629,7 @@ __base_bash_libs_std_run_with_timeout_supervisor__() {
                     ;;
                 124)
                     __base_bash_libs_std_timeout_final_status=124
-                    __base_bash_libs_std_timeout_outcome=timeout
+                    __base_bash_libs_std_timeout_outcome="timeout"
                     ;;
                 125)
                     # A command that has already published a terminal
@@ -2647,7 +2659,7 @@ __base_bash_libs_std_run_with_timeout_supervisor__() {
                 case "$__base_bash_libs_std_timeout_timer_status" in
                 124)
                     __base_bash_libs_std_timeout_final_status=124
-                    __base_bash_libs_std_timeout_outcome=timeout
+                    __base_bash_libs_std_timeout_outcome="timeout"
                     ;;
                 *)
                     __base_bash_libs_std_timeout_final_status=125

@@ -41,6 +41,12 @@ platform-specific utility's exact status.
 
 ## 2. Output, diagnostics, and named outputs
 
+Logging requires explicit `base_init`. A log attempt or
+`base_std_log_is_enabled` before initialization reports that requirement on
+stderr and returns `1`, without initializing logging, traps or runtime state.
+A later explicit initialization retains its normal ownership/idempotency rules.
+
+
 - Standard output is data: paths, predicates represented as values, Git
   listings, and explicit `print_*` output. A successful mutator is silent
   unless its module documentation says it reports progress.
@@ -189,6 +195,13 @@ No other launcher option is implicitly forwarded. Applications that need an
 option beginning with `--` should place it after the first application `--`.
 
 ## 7. File mutation guarantees
+
+An add/update requires an existing regular target file. A missing target returns
+`1` with an error diagnostic and is not created; callers must explicitly create
+it or handle the failure. `base_file_section_needs_update` still returns `0`
+when a missing file needs content, without promising implicit creation.
+Removal with `-r` on a missing target remains a successful no-op.
+
 
 `base_file_update_file_section` is idempotent and uses a temporary file followed
 by an atomic replacement. It resolves symlinks to edit the referent while
