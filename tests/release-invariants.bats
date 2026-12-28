@@ -2,6 +2,11 @@
 
 load ../lib/bash/tests/test_helper.sh
 
+setup_file() {
+    # Share repository preparation, never a mutable candidate or invariant result.
+    git clone --local "$BASE_REPO_ROOT" "$BATS_FILE_TMPDIR/source-repo" >/dev/null
+}
+
 setup() {
     setup_test_tmpdir
 }
@@ -17,7 +22,7 @@ setup() {
 
 @test "release invariants keep the published GA baseline when VERSION advances" {
     candidate_repo="$TEST_TMPDIR/candidate-repo"
-    git clone --local "$BASE_REPO_ROOT" "$candidate_repo" > /dev/null
+    git clone --local "$BATS_FILE_TMPDIR/source-repo" "$candidate_repo" > /dev/null
     printf '2.2.0\n' > "$candidate_repo/VERSION"
 
     run env -u BASE_HOME BASE_CACHE_DIR="$TEST_TMPDIR/candidate-cache" \
@@ -29,7 +34,7 @@ setup() {
 
 @test "release invariants reject a committed stable downgrade against the published baseline" {
     candidate_repo="$TEST_TMPDIR/downgraded-candidate"
-    git clone --local "$BASE_REPO_ROOT" "$candidate_repo" > /dev/null
+    git clone --local "$BATS_FILE_TMPDIR/source-repo" "$candidate_repo" > /dev/null
     git -C "$candidate_repo" config user.name "Release invariant test"
     git -C "$candidate_repo" config user.email "release-invariant-test@example.invalid"
     perl -0pi -e 's/(  - name: gh\n.*?    stability: )stable/$1preview/s; s/(  - name: gh\n.*?    since: )2[.]0[.]0/$1unreleased/s' \
@@ -48,7 +53,7 @@ setup() {
 
 @test "release invariants accept an additive candidate against the published baseline" {
     candidate_repo="$TEST_TMPDIR/additive-candidate"
-    git clone --local "$BASE_REPO_ROOT" "$candidate_repo" > /dev/null
+    git clone --local "$BATS_FILE_TMPDIR/source-repo" "$candidate_repo" > /dev/null
     git -C "$candidate_repo" config user.name "Release invariant test"
     git -C "$candidate_repo" config user.email "release-invariant-test@example.invalid"
     current_version="$(<"$candidate_repo/VERSION")"
